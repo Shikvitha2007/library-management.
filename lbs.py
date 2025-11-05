@@ -1,127 +1,10 @@
-from flask import Flask, render_template, request, jsonify
-import json
-import os
-
-app = Flask(__name__)
-
-# Initialize data structures
-books = {}
-book_status = {}
-
-# Load data from file if exists
-def load_data():
-    global books, book_status
-    try:
-        if os.path.exists('library_data.json'):
-            with open('library_data.json', 'r') as f:
-                data = json.load(f)
-                books = data.get('books', {})
-                book_status = data.get('book_status', {})
-    except Exception as e:
-        print(f"Error loading data: {e}")
-
-# Save data to file
-def save_data():
-    try:
-        data = {
-            'books': books,
-            'book_status': book_status
-        }
-        with open('library_data.json', 'w') as f:
-            json.dump(data, f)
-    except Exception as e:
-        print(f"Error saving data: {e}")
-
-# Load data on startup
-load_data()
-
-# Backend functions adapted for web
-def add_book(book_id, title):
-    try:
-        book_id = int(book_id)
-    except ValueError:
-        return {"success": False, "message": "Invalid ID. Please enter a number."}
-
-    if book_id in books:
-        return {"success": False, "message": "Book ID already exists."}
-
-    if not title.strip():
-        return {"success": False, "message": "Title cannot be empty."}
-
-    books[book_id] = title.strip()
-    book_status[book_id] = True
-    save_data()
-    return {"success": True, "message": f"Book added successfully: ID={book_id}, Title='{title}'"}
-
-def view_books():
-    if not books:
-        return {"success": True, "message": "No books in the library yet.", "books": []}
-    
-    book_list = []
-    for book_id, title in books.items():
-        status = "Available" if book_status.get(book_id, True) else "Issued"
-        book_list.append({
-            "id": book_id,
-            "title": title,
-            "status": status
-        })
-    
-    return {"success": True, "books": book_list}
-
-def issue_book(book_id):
-    try:
-        book_id = int(book_id)
-    except ValueError:
-        return {"success": False, "message": "Invalid ID. Please enter a number."}
-
-    if book_id not in books:
-        return {"success": False, "message": "Book ID not found."}
-
-    if book_status.get(book_id, True):
-        book_status[book_id] = False
-        save_data()
-        return {"success": True, "message": f"Book issued successfully: {books[book_id]}"}
-    else:
-        return {"success": False, "message": "Book is already issued."}
-
-def return_book(book_id):
-    try:
-        book_id = int(book_id)
-    except ValueError:
-        return {"success": False, "message": "Invalid ID. Please enter a number."}
-
-    if book_id not in books:
-        return {"success": False, "message": "Book ID not found."}
-
-    if not book_status.get(book_id, True):
-        book_status[book_id] = True
-        save_data()
-        return {"success": True, "message": f"Book returned successfully: {books[book_id]}"}
-    else:
-        return {"success": False, "message": "That book was not issued."}
-
-def generate_report():
-    total = len(books)
-    issued = sum(1 for s in book_status.values() if not s)
-    available = total - issued
-    return {
-        "success": True,
-        "total": total,
-        "issued": issued,
-        "available": available
-    }
-
-# Routes
-@app.route('/')
-def index():
-    # Serve the HTML page
-    return '''
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Python Library Management System</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         :root {
             --primary: #4361ee;
@@ -132,6 +15,9 @@ def index():
             --light: #f8f9fa;
             --dark: #212529;
             --gray: #6c757d;
+            --bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --card-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            --hover-transform: translateY(-5px);
         }
         
         * {
@@ -142,7 +28,7 @@ def index():
         }
         
         body {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: var(--bg-gradient);
             color: var(--dark);
             min-height: 100vh;
             padding: 20px;
@@ -173,7 +59,7 @@ def index():
         .card {
             background: white;
             border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            box-shadow: var(--card-shadow);
             overflow: hidden;
             margin-bottom: 30px;
         }
@@ -207,7 +93,7 @@ def index():
         }
         
         .stat-card:hover {
-            transform: translateY(-5px);
+            transform: var(--hover-transform);
         }
         
         .stat-number {
@@ -250,6 +136,8 @@ def index():
         
         .btn-primary:hover {
             background: var(--secondary);
+            transform: var(--hover-transform);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
         }
         
         .btn-success {
@@ -257,9 +145,21 @@ def index():
             color: white;
         }
         
+        .btn-success:hover {
+            background: #3aa8d0;
+            transform: var(--hover-transform);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
         .btn-warning {
             background: var(--warning);
             color: white;
+        }
+        
+        .btn-warning:hover {
+            background: #d41c6d;
+            transform: var(--hover-transform);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
         }
         
         .btn-info {
@@ -267,13 +167,20 @@ def index():
             color: white;
         }
         
+        .btn-info:hover {
+            background: #3a7fd8;
+            transform: var(--hover-transform);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
         .btn-light {
             background: var(--light);
             color: var(--dark);
         }
         
-        .btn:hover {
-            transform: translateY(-2px);
+        .btn-light:hover {
+            background: #e2e6ea;
+            transform: var(--hover-transform);
             box-shadow: 0 5px 15px rgba(0,0,0,0.2);
         }
         
@@ -453,6 +360,18 @@ def index():
             font-weight: 600;
         }
         
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--gray);
+        }
+        
+        .empty-state i {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+        
         @media (max-width: 768px) {
             .dashboard {
                 grid-template-columns: 1fr;
@@ -471,7 +390,7 @@ def index():
 <body>
     <div class="container">
         <header>
-            <h1>📚 Python Library System</h1>
+            <h1><i class="fas fa-book"></i> Python Library System</h1>
             <p class="subtitle">Manage your library collection with ease</p>
         </header>
         
@@ -495,19 +414,19 @@ def index():
             <div class="card-body">
                 <div class="controls">
                     <button class="btn btn-primary" onclick="openModal('addBookModal')">
-                        <i>➕</i> Add Book
+                        <i class="fas fa-plus"></i> Add Book
                     </button>
                     <button class="btn btn-info" onclick="viewBooks()">
-                        <i>📖</i> View Books
+                        <i class="fas fa-book-open"></i> View Books
                     </button>
                     <button class="btn btn-success" onclick="openModal('issueBookModal')">
-                        <i>📝</i> Issue Book
+                        <i class="fas fa-hand-holding"></i> Issue Book
                     </button>
                     <button class="btn btn-warning" onclick="openModal('returnBookModal')">
-                        <i>↩️</i> Return Book
+                        <i class="fas fa-undo"></i> Return Book
                     </button>
                     <button class="btn btn-light" onclick="generateReport()">
-                        <i>📊</i> Generate Report
+                        <i class="fas fa-chart-bar"></i> Generate Report
                     </button>
                 </div>
                 
@@ -614,14 +533,152 @@ def index():
             </div>
         </div>
     </div>
-    
+
     <script>
-        // Update dashboard stats on page load
+        // Backend simulation using JavaScript and localStorage
+        class LibrarySystem {
+            constructor() {
+                this.books = {};
+                this.bookStatus = {};
+                this.loadData();
+            }
+            
+            loadData() {
+                // Load data from localStorage
+                const savedBooks = localStorage.getItem('library_books');
+                const savedStatus = localStorage.getItem('library_status');
+                
+                if (savedBooks) {
+                    this.books = JSON.parse(savedBooks);
+                }
+                
+                if (savedStatus) {
+                    this.bookStatus = JSON.parse(savedStatus);
+                }
+            }
+            
+            saveData() {
+                // Save data to localStorage
+                localStorage.setItem('library_books', JSON.stringify(this.books));
+                localStorage.setItem('library_status', JSON.stringify(this.bookStatus));
+            }
+            
+            addBook(bookId, title) {
+                try {
+                    bookId = parseInt(bookId);
+                } catch (e) {
+                    return { success: false, message: "Invalid ID. Please enter a number." };
+                }
+                
+                if (this.books[bookId]) {
+                    return { success: false, message: "Book ID already exists." };
+                }
+                
+                if (!title.trim()) {
+                    return { success: false, message: "Title cannot be empty." };
+                }
+                
+                this.books[bookId] = title.trim();
+                this.bookStatus[bookId] = true;
+                this.saveData();
+                
+                return { 
+                    success: true, 
+                    message: `Book added successfully: ID=${bookId}, Title='${title}'` 
+                };
+            }
+            
+            viewBooks() {
+                const bookList = [];
+                
+                if (Object.keys(this.books).length === 0) {
+                    return { 
+                        success: true, 
+                        message: "No books in the library yet.", 
+                        books: [] 
+                    };
+                }
+                
+                for (const [id, title] of Object.entries(this.books)) {
+                    const status = this.bookStatus[id] ? "Available" : "Issued";
+                    bookList.push({
+                        id: parseInt(id),
+                        title: title,
+                        status: status
+                    });
+                }
+                
+                return { success: true, books: bookList };
+            }
+            
+            issueBook(bookId) {
+                try {
+                    bookId = parseInt(bookId);
+                } catch (e) {
+                    return { success: false, message: "Invalid ID. Please enter a number." };
+                }
+                
+                if (!this.books[bookId]) {
+                    return { success: false, message: "Book ID not found." };
+                }
+                
+                if (this.bookStatus[bookId]) {
+                    this.bookStatus[bookId] = false;
+                    this.saveData();
+                    return { 
+                        success: true, 
+                        message: `Book issued successfully: ${this.books[bookId]}` 
+                    };
+                } else {
+                    return { success: false, message: "Book is already issued." };
+                }
+            }
+            
+            returnBook(bookId) {
+                try {
+                    bookId = parseInt(bookId);
+                } catch (e) {
+                    return { success: false, message: "Invalid ID. Please enter a number." };
+                }
+                
+                if (!this.books[bookId]) {
+                    return { success: false, message: "Book ID not found." };
+                }
+                
+                if (!this.bookStatus[bookId]) {
+                    this.bookStatus[bookId] = true;
+                    this.saveData();
+                    return { 
+                        success: true, 
+                        message: `Book returned successfully: ${this.books[bookId]}` 
+                    };
+                } else {
+                    return { success: false, message: "That book was not issued." };
+                }
+            }
+            
+            generateReport() {
+                const total = Object.keys(this.books).length;
+                const issued = Object.values(this.bookStatus).filter(status => !status).length;
+                const available = total - issued;
+                
+                return {
+                    success: true,
+                    total: total,
+                    issued: issued,
+                    available: available
+                };
+            }
+        }
+
+        // Initialize the library system
+        const library = new LibrarySystem();
+
+        // Frontend functions
         document.addEventListener('DOMContentLoaded', function() {
             updateStats();
         });
         
-        // Modal functions
         function openModal(modalId) {
             document.getElementById(modalId).style.display = 'flex';
         }
@@ -631,12 +688,10 @@ def index():
             clearMessage();
         }
         
-        // Clear message area
         function clearMessage() {
             document.getElementById('message-area').innerHTML = '';
         }
         
-        // Show message
         function showMessage(message, type) {
             const messageArea = document.getElementById('message-area');
             messageArea.innerHTML = `
@@ -644,22 +699,25 @@ def index():
                     ${message}
                 </div>
             `;
+            
+            // Auto-hide success messages after 5 seconds
+            if (type === 'success') {
+                setTimeout(() => {
+                    clearMessage();
+                }, 5000);
+            }
         }
         
-        // Update dashboard statistics
         function updateStats() {
-            fetch('/api/generate_report')
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
-                        document.getElementById('total-books').textContent = data.total;
-                        document.getElementById('available-books').textContent = data.available;
-                        document.getElementById('issued-books').textContent = data.issued;
-                    }
-                });
+            const report = library.generateReport();
+            
+            if (report.success) {
+                document.getElementById('total-books').textContent = report.total;
+                document.getElementById('available-books').textContent = report.available;
+                document.getElementById('issued-books').textContent = report.issued;
+            }
         }
         
-        // Add book function
         function addBook() {
             const bookId = document.getElementById('bookId').value;
             const bookTitle = document.getElementById('bookTitle').value;
@@ -669,67 +727,55 @@ def index():
                 return;
             }
             
-            fetch('/api/add_book', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    book_id: bookId,
-                    title: bookTitle
-                })
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    showMessage(data.message, 'success');
-                    closeModal('addBookModal');
-                    document.getElementById('bookId').value = '';
-                    document.getElementById('bookTitle').value = '';
-                    updateStats();
-                } else {
-                    showMessage(data.message, 'error');
-                }
-            })
-            .catch(error => {
-                showMessage('Error: ' + error, 'error');
-            });
+            const result = library.addBook(bookId, bookTitle);
+            
+            if (result.success) {
+                showMessage(result.message, 'success');
+                closeModal('addBookModal');
+                document.getElementById('bookId').value = '';
+                document.getElementById('bookTitle').value = '';
+                updateStats();
+            } else {
+                showMessage(result.message, 'error');
+            }
         }
         
-        // View books function
         function viewBooks() {
             document.getElementById('books-table').style.display = 'block';
             document.getElementById('report-container').style.display = 'none';
             
-            fetch('/api/view_books')
-                .then(response => response.json())
-                .then(data => {
-                    const tbody = document.getElementById('books-tbody');
-                    tbody.innerHTML = '';
-                    
-                    if (data.books.length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="3" style="text-align: center;">No books in the library yet.</td></tr>';
-                        return;
-                    }
-                    
-                    data.books.forEach(book => {
-                        const row = document.createElement('tr');
-                        row.innerHTML = `
-                            <td>${book.id}</td>
-                            <td>${book.title}</td>
-                            <td class="status-${book.status.toLowerCase()}">${book.status}</td>
-                        `;
-                        tbody.appendChild(row);
-                    });
-                    
-                    showMessage(`Displaying ${data.books.length} books`, 'success');
-                })
-                .catch(error => {
-                    showMessage('Error: ' + error, 'error');
-                });
+            const result = library.viewBooks();
+            const tbody = document.getElementById('books-tbody');
+            tbody.innerHTML = '';
+            
+            if (result.books.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="3">
+                            <div class="empty-state">
+                                <i class="fas fa-book"></i>
+                                <h3>No Books Available</h3>
+                                <p>Add some books to get started with your library</p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            result.books.forEach(book => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${book.id}</td>
+                    <td>${book.title}</td>
+                    <td class="status-${book.status.toLowerCase()}">${book.status}</td>
+                `;
+                tbody.appendChild(row);
+            });
+            
+            showMessage(`Displaying ${result.books.length} books`, 'success');
         }
         
-        // Issue book function
         function issueBook() {
             const bookId = document.getElementById('issueBookId').value;
             
@@ -738,32 +784,18 @@ def index():
                 return;
             }
             
-            fetch('/api/issue_book', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    book_id: bookId
-                })
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    showMessage(data.message, 'success');
-                    closeModal('issueBookModal');
-                    document.getElementById('issueBookId').value = '';
-                    updateStats();
-                } else {
-                    showMessage(data.message, 'error');
-                }
-            })
-            .catch(error => {
-                showMessage('Error: ' + error, 'error');
-            });
+            const result = library.issueBook(bookId);
+            
+            if (result.success) {
+                showMessage(result.message, 'success');
+                closeModal('issueBookModal');
+                document.getElementById('issueBookId').value = '';
+                updateStats();
+            } else {
+                showMessage(result.message, 'error');
+            }
         }
         
-        // Return book function
         function returnBook() {
             const bookId = document.getElementById('returnBookId').value;
             
@@ -772,120 +804,64 @@ def index():
                 return;
             }
             
-            fetch('/api/return_book', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    book_id: bookId
-                })
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    showMessage(data.message, 'success');
-                    closeModal('returnBookModal');
-                    document.getElementById('returnBookId').value = '';
-                    updateStats();
-                } else {
-                    showMessage(data.message, 'error');
-                }
-            })
-            .catch(error => {
-                showMessage('Error: ' + error, 'error');
-            });
+            const result = library.returnBook(bookId);
+            
+            if (result.success) {
+                showMessage(result.message, 'success');
+                closeModal('returnBookModal');
+                document.getElementById('returnBookId').value = '';
+                updateStats();
+            } else {
+                showMessage(result.message, 'error');
+            }
         }
         
-        // Generate report function
         function generateReport() {
             document.getElementById('books-table').style.display = 'none';
             document.getElementById('report-container').style.display = 'block';
             
-            fetch('/api/generate_report')
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
-                        document.getElementById('report-total').textContent = data.total;
-                        document.getElementById('report-available').textContent = data.available;
-                        document.getElementById('report-issued').textContent = data.issued;
-                        
-                        // Create chart
-                        const chart = document.getElementById('report-chart');
-                        chart.innerHTML = '';
-                        
-                        if (data.total > 0) {
-                            const availableHeight = (data.available / data.total) * 150;
-                            const issuedHeight = (data.issued / data.total) * 150;
-                            
-                            const availableBar = document.createElement('div');
-                            availableBar.className = 'chart-bar';
-                            availableBar.style.height = `${availableHeight}px`;
-                            availableBar.style.background = '#4cc9f0';
-                            availableBar.innerHTML = `
-                                <div class="chart-value">${data.available}</div>
-                                <div class="chart-label">Available</div>
-                            `;
-                            
-                            const issuedBar = document.createElement('div');
-                            issuedBar.className = 'chart-bar';
-                            issuedBar.style.height = `${issuedHeight}px`;
-                            issuedBar.style.background = '#f72585';
-                            issuedBar.innerHTML = `
-                                <div class="chart-value">${data.issued}</div>
-                                <div class="chart-label">Issued</div>
-                            `;
-                            
-                            chart.appendChild(availableBar);
-                            chart.appendChild(issuedBar);
-                        }
-                        
-                        showMessage('Report generated successfully', 'success');
-                    } else {
-                        showMessage('Error generating report', 'error');
-                    }
-                })
-                .catch(error => {
-                    showMessage('Error: ' + error, 'error');
-                });
+            const result = library.generateReport();
+            
+            if (result.success) {
+                document.getElementById('report-total').textContent = result.total;
+                document.getElementById('report-available').textContent = result.available;
+                document.getElementById('report-issued').textContent = result.issued;
+                
+                // Create chart
+                const chart = document.getElementById('report-chart');
+                chart.innerHTML = '';
+                
+                if (result.total > 0) {
+                    const availableHeight = (result.available / result.total) * 150;
+                    const issuedHeight = (result.issued / result.total) * 150;
+                    
+                    const availableBar = document.createElement('div');
+                    availableBar.className = 'chart-bar';
+                    availableBar.style.height = `${availableHeight}px`;
+                    availableBar.style.background = '#4cc9f0';
+                    availableBar.innerHTML = `
+                        <div class="chart-value">${result.available}</div>
+                        <div class="chart-label">Available</div>
+                    `;
+                    
+                    const issuedBar = document.createElement('div');
+                    issuedBar.className = 'chart-bar';
+                    issuedBar.style.height = `${issuedHeight}px`;
+                    issuedBar.style.background = '#f72585';
+                    issuedBar.innerHTML = `
+                        <div class="chart-value">${result.issued}</div>
+                        <div class="chart-label">Issued</div>
+                    `;
+                    
+                    chart.appendChild(availableBar);
+                    chart.appendChild(issuedBar);
+                }
+                
+                showMessage('Report generated successfully', 'success');
+            } else {
+                showMessage('Error generating report', 'error');
+            }
         }
     </script>
 </body>
 </html>
-    '''
-
-# API Routes
-@app.route('/api/add_book', methods=['POST'])
-def api_add_book():
-    data = request.get_json()
-    book_id = data.get('book_id')
-    title = data.get('title')
-    result = add_book(book_id, title)
-    return jsonify(result)
-
-@app.route('/api/view_books', methods=['GET'])
-def api_view_books():
-    result = view_books()
-    return jsonify(result)
-
-@app.route('/api/issue_book', methods=['POST'])
-def api_issue_book():
-    data = request.get_json()
-    book_id = data.get('book_id')
-    result = issue_book(book_id)
-    return jsonify(result)
-
-@app.route('/api/return_book', methods=['POST'])
-def api_return_book():
-    data = request.get_json()
-    book_id = data.get('book_id')
-    result = return_book(book_id)
-    return jsonify(result)
-
-@app.route('/api/generate_report', methods=['GET'])
-def api_generate_report():
-    result = generate_report()
-    return jsonify(result)
-
-if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000)
